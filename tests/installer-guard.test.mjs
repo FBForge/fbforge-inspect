@@ -128,3 +128,20 @@ test('the configured template and fixed native identity stay paired to pinned CL
   assert.equal(config.bundle.windows.nsis.template, 'installer/installer.nsi');
   assert.ok(guard.includes(`!define FBFORGE_GUARD_APP_ID "${config.identifier}"`));
 });
+
+// NSIS3.13 Source/util.cpp uses only PLATFORM_PATH_SEPARATOR_STR when its
+// Windows preprocessor splits include arguments (Source/scriptpp.cpp).
+test('Windows NSIS resolves sibling includes to the installer directory and leaf', async () => {
+  const guard = await read('guard.nsh');
+  const directory = String.raw`C:\fixture\desktop\installer`;
+  const includes = [...guard.matchAll(/^!include "([^"\n]+)"/gm)];
+  assert.equal(includes.length, 2);
+  for (const [, argument] of includes) {
+    const expanded = argument.replaceAll('${__FILEDIR__}', directory);
+    const separator = expanded.lastIndexOf('\\');
+    assert.equal(expanded.slice(0, separator), directory);
+    const leaf = expanded.slice(separator + 1);
+    assert.doesNotMatch(leaf, /[\\/]/);
+    assert.ok((await read(leaf)).length > 0);
+  }
+});
